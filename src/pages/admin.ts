@@ -200,8 +200,12 @@ async function editor(app: HTMLElement, gh: GitHub, existing: WriteupMeta | null
       <label class="field wide"><span>Title</span><input name="title" value="${esc(meta.title)}" required /></label>
       <label class="field"><span>Slug (URL)</span><input name="slug" value="${esc(meta.slug)}" ${isNew ? '' : 'readonly'} pattern="[a-z0-9-]+" /></label>
       <label class="field"><span>CTF / event</span><input name="ctf" value="${esc(meta.ctf)}" placeholder="e.g. NorthSec 2026" /></label>
-      <label class="field"><span>Category</span><input name="category" value="${esc(meta.category)}" list="cats" /></label>
-      <datalist id="cats">${CATEGORIES.map((c) => `<option value="${c}">`).join('')}</datalist>
+      <div class="field combo">
+        <span>Category</span>
+        <input name="category" value="${esc(meta.category)}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="cat-list" />
+        <button type="button" class="combo-toggle" tabindex="-1" aria-label="Show categories">▾</button>
+        <ul class="combo-list" id="cat-list" role="listbox" hidden></ul>
+      </div>
       <label class="field"><span>Difficulty</span><input name="difficulty" value="${esc(meta.difficulty ?? '')}" placeholder="easy / medium / hard / 450 pts" /></label>
       <label class="field"><span>Date</span><input name="date" type="date" value="${esc(meta.date)}" /></label>
       <label class="field"><span>Tags (comma-separated)</span><input name="tags" value="${esc(meta.tags.join(', '))}" placeholder="sqli, jwt" /></label>
@@ -262,6 +266,9 @@ async function editor(app: HTMLElement, gh: GitHub, existing: WriteupMeta | null
   update();
   textarea.addEventListener('input', update);
   app.querySelectorAll('.meta-grid input, [name="draft"]').forEach((el) => el.addEventListener('input', update));
+
+  const known = [...new Set([...CATEGORIES, ...(await readIndex(gh).catch(() => [])).map((w) => w.category)])];
+  setupCategoryCombo(app.querySelector<HTMLElement>('.combo')!, known, update);
 
   if (isNew) {
     let slugTouched = false;
@@ -387,6 +394,85 @@ async function editor(app: HTMLElement, gh: GitHub, existing: WriteupMeta | null
   addEventListener('keydown', onKey);
 
   $('[data-act="back"]').addEventListener('click', () => dashboard(app, gh));
+}
+
+/**
+ * Category picker: always lists every known category (matches first),
+ * and offers to create the typed value when it is new.
+ */
+function setupCategoryCombo(root: HTMLElement, known: string[], onChange: () => void) {
+  const input = root.querySelector('input')!;
+  const list = root.querySelector<HTMLUListElement>('.combo-list')!;
+  let active = 0;
+  let items: { value: string; label: string }[] = [];
+
+  const draw = () => {
+    const q = slugify(input.value);
+    const matches = known.filter((c) => q && c.includes(q));
+    items = [...matches, ...known.filter((c) => !matches.includes(c))].map((c) => ({ value: c, label: c }));
+    if (q && !known.includes(q)) items.unshift({ value: q, label: `+ new category “${q}”` });
+    active = Math.min(active, items.length - 1);
+    list.innerHTML = items
+      .map(
+        (it, i) =>
+          `<li role="option" data-i="${i}" class="${i === active ? 'active' : ''} ${it.value === q && known.includes(q) ? 'current' : ''} ${it.label.startsWith('+') ? 'new' : ''}"><span class="cat cat-${esc(it.value)}">${esc(it.label.startsWith('+') ? 'new' : it.value)}</span>${it.label.startsWith('+') ? `<span class="muted">${esc(q)}</span>` : ''}</li>`,
+      )
+      .join('');
+  };
+  const open = () => {
+    active = 0;
+    draw();
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  };
+  const close = () => {
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+  };
+  const pick = (i: number) => {
+    const it = items[i];
+    if (!it) return;
+    input.value = it.value;
+    if (!known.includes(it.value)) known.push(it.value);
+    close();
+    onChange();
+  };
+
+  input.addEventListener('focus', open);
+  input.addEventListener('input', () => {
+    active = 0;
+    if (list.hidden) open();
+    else draw();
+  });
+  input.addEventListener('blur', () => setTimeout(close, 120));
+  input.addEventListener('keydown', (e) => {
+    if (list.hidden && e.key === 'ArrowDown') return open();
+    if (list.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      draw();
+      list.children[active]?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      pick(active);
+    } else if (e.key === 'Escape') close();
+  });
+  // mousedown fires before blur, so the click is not lost.
+  list.addEventListener('mousedown', (e) => {
+    const li = (e.target as HTMLElement).closest<HTMLElement>('li');
+    if (li) {
+      e.preventDefault();
+      pick(Number(li.dataset.i));
+    }
+  });
+  root.querySelector('.combo-toggle')!.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    if (list.hidden) {
+      input.focus();
+      open();
+    } else close();
+  });
 }
 
 const TEMPLATE = `## TL;DR
