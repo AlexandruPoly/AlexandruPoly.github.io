@@ -1,0 +1,13 @@
+[
+  {
+    "slug": "example-sqli",
+    "title": "Example: Login bypass with SQL injection",
+    "ctf": "Example CTF 2026",
+    "category": "web",
+    "difficulty": "easy",
+    "date": "2026-11-30",
+    "tags": ["sqli", "sqlite"],
+    "summary": "Template write-up showing the layout. Delete it from the editor once real ones are in.",
+    "draft": true
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "kdf": "PBKDF2-SHA256",
+  "iterations": 900000,
+  "salt": "gSkVCqLbYsuNiVYYgJyqcA==",
+  "iv": "Lp3VKSBILVPrqQLT",
+  "data": "xgRWGxc9Lf5M7GRnmAQtqWu0TEm1jgv9c3lxsE3ClLltMLBgDH78+t/+Mi2GsxPrVZzOW8gB1HW7HzJKs3v8/azDoGWtNoYKSxbv/AiPSpO1Ln7Ui9N/e3MxXtgqDyR66FnQ7TNVaXN7k97UAQ=="
+}
