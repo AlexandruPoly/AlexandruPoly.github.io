@@ -6,7 +6,10 @@
     "category": "web",
     "difficulty": "easy",
     "date": "2026-11-30",
-    "tags": ["sqli", "sqlite"],
+    "tags": [
+      "sqli",
+      "sqlite"
+    ],
     "summary": "Template write-up showing the layout. Delete it from the editor once real ones are in.",
     "draft": true
   }
