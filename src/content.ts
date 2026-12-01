@@ -105,16 +105,15 @@ export function readingMinutes(md: string) {
 }
 
 // Public site: read the deployed static files.
-let indexCache: Promise<WriteupMeta[]> | null = null;
-
+// Fetched again on every page view (revalidated with the server), so a
+// write-up published from the editor shows up without reloading the tab.
 export function loadIndex(): Promise<WriteupMeta[]> {
-  indexCache ??= fetch(`/${WRITEUPS_DIR}/index.json`, { cache: 'no-cache' })
+  return fetch(`/${WRITEUPS_DIR}/index.json`, { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : []))
     .then((list: WriteupMeta[]) =>
       list.filter((w) => !w.draft).sort((a, b) => b.date.localeCompare(a.date)),
     )
     .catch(() => []);
-  return indexCache;
 }
 
 export async function loadWriteup(slug: string): Promise<string | null> {
