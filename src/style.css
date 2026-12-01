@@ -337,8 +337,3 @@ p + p { margin-top: 1rem; }
   .meta-grid { grid-template-columns: 1fr; }
   .meta-grid .wide { grid-column: auto; }
 }
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .reveal { opacity: 1; transform: none; transition: none; }
-  .dot, .term-caret, .scroll-line::after { animation: none; }
-}

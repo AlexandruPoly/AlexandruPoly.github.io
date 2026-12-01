@@ -63,7 +63,8 @@ export function startScene(canvas: HTMLCanvasElement): SceneHandle | null {
     canvas.remove();
     return null; // no WebGL: the CSS background still looks fine
   }
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Always animate, even when the OS asks for reduced motion (owner's choice).
+  const reduceMotion = false;
   const pixelRatio = Math.min(devicePixelRatio, 1.75);
   renderer.setPixelRatio(pixelRatio);
   renderer.setClearColor(0x000000, 0);
