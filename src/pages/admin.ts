@@ -224,11 +224,11 @@ async function editor(app: HTMLElement, gh: GitHub, existing: WriteupMeta | null
       <div class="prose glass md-preview"></div>
       <aside class="md-cheatsheet glass">
         <p class="mono-label">Markdown cheatsheet</p>
-        <p class="muted mono-small">Click a line to insert it.</p>
+        <p class="muted mono-small">Click to insert. With text selected, it is applied to the selection.</p>
         ${CHEATSHEET.map(
           ([group, rows]) => `
           <h4>${group}</h4>
-          ${rows.map(([label, snippet]) => `<button type="button" class="cs-row" data-snippet="${esc(snippet)}"><span>${esc(label)}</span><code>${esc(snippet.split('\n')[0])}</code></button>`).join('')}`,
+          ${rows.map((sn) => `<button type="button" class="cs-row" data-group="${esc(group)}" data-label="${esc(sn.label)}"><span>${esc(sn.label)}</span><code>${esc(sn.show)}</code></button>`).join('')}`,
         ).join('')}
       </aside>
     </div>
@@ -312,18 +312,15 @@ async function editor(app: HTMLElement, gh: GitHub, existing: WriteupMeta | null
     applyCheatsheet(show);
   });
 
-  // Cheatsheet: insert the snippet at the cursor (wrapping the selection when it has a placeholder).
-  app.querySelector('.md-cheatsheet')!.addEventListener('click', (e) => {
+  // Cheatsheet: apply the entry to the selection, or insert it at the cursor.
+  const sheet = app.querySelector<HTMLElement>('.md-cheatsheet')!;
+  sheet.addEventListener('mousedown', (e) => e.preventDefault()); // keep the textarea selection
+  sheet.addEventListener('click', (e) => {
     const row = (e.target as HTMLElement).closest<HTMLElement>('.cs-row');
     if (!row) return;
-    let snippet = row.dataset.snippet!;
-    const { selectionStart: s, selectionEnd: end, value } = textarea;
-    const selected = value.slice(s, end);
-    if (selected && snippet.includes('text')) snippet = snippet.replace('text', selected);
-    const block = /^(#|```|>|-|\d\.|\||---)/.test(snippet);
-    if (block && s > 0 && value[s - 1] !== '\n') snippet = '\n' + snippet;
-    textarea.focus();
-    textarea.setRangeText(snippet, s, end, 'end');
+    const snip = CHEATSHEET.find(([g]) => g === row.dataset.group)?.[1].find((x) => x.label === row.dataset.label);
+    if (!snip) return;
+    applySnippet(textarea, snip);
     update();
   });
 
@@ -516,55 +513,110 @@ function setupCategoryCombo(root: HTMLElement, known: string[], onChange: () => 
   });
 }
 
-const CHEATSHEET: [string, [string, string][]][] = [
+/**
+ * Cheatsheet entries. With text selected, the entry is applied to it
+ * (wrapped, prefixed line by line, or put in a block); otherwise a
+ * placeholder is inserted and selected so you can type over it.
+ */
+type Snip = { label: string; show: string } & (
+  | { kind: 'wrap'; before: string; after: string; ph: string }
+  | { kind: 'line'; prefix: (i: number) => string; ph: string; strip?: RegExp }
+  | { kind: 'block'; open: string; close: string; ph: string }
+  | { kind: 'insert'; text: string; ownLine?: boolean }
+);
+
+const HEADING = /^#{1,6}\s+/;
+const LIST = /^(\s*)([-*+]|\d+\.)\s+(\[[ xX]\]\s+)?/;
+const code = (lang: string, label: string): Snip => ({ label, show: '```' + lang, kind: 'block', open: '```' + lang, close: '```', ph: '' });
+
+const CHEATSHEET: [string, Snip[]][] = [
   [
     'Titres',
     [
-      ['Section', '## Titre'],
-      ['Sous-section', '### Sous-titre'],
+      { label: 'Section', show: '## Titre', kind: 'line', prefix: () => '## ', ph: 'Titre', strip: HEADING },
+      { label: 'Sous-section', show: '### Sous-titre', kind: 'line', prefix: () => '### ', ph: 'Sous-titre', strip: HEADING },
     ],
   ],
   [
     'Texte',
     [
-      ['Gras', '**text**'],
-      ['Italique', '*text*'],
-      ['Barré', '~~text~~'],
-      ['Code inline', '`text`'],
-      ['Lien', '[text](https://)'],
-      ['Saut de ligne', 'ligne 1  \nligne 2'],
+      { label: 'Gras', show: '**texte**', kind: 'wrap', before: '**', after: '**', ph: 'texte' },
+      { label: 'Italique', show: '*texte*', kind: 'wrap', before: '*', after: '*', ph: 'texte' },
+      { label: 'Barré', show: '~~texte~~', kind: 'wrap', before: '~~', after: '~~', ph: 'texte' },
+      { label: 'Code inline', show: '`texte`', kind: 'wrap', before: '`', after: '`', ph: 'texte' },
+      { label: 'Lien', show: '[texte](url)', kind: 'wrap', before: '[', after: '](https://)', ph: 'texte' },
+      { label: 'Saut de ligne', show: '\\ en fin de ligne', kind: 'insert', text: '\\\n' },
     ],
   ],
   [
     'Blocs',
     [
-      ['Liste', '- item\n- item'],
-      ['Sous-liste', '- item\n    - sous-item'],
-      ['Liste numérotée', '1. étape\n2. étape'],
-      ['Checklist', '- [ ] à faire\n- [x] fait'],
-      ['Citation', '> text'],
-      ['Séparateur', '---\n'],
+      { label: 'Liste', show: '- item', kind: 'line', prefix: () => '- ', ph: 'item', strip: LIST },
+      { label: 'Sous-liste', show: '    - item', kind: 'line', prefix: () => '    - ', ph: 'sous-item', strip: LIST },
+      { label: 'Liste numérotée', show: '1. étape', kind: 'line', prefix: (i) => `${i + 1}. `, ph: 'étape', strip: LIST },
+      { label: 'Checklist', show: '- [ ] tâche', kind: 'line', prefix: () => '- [ ] ', ph: 'tâche', strip: LIST },
+      { label: 'Citation', show: '> texte', kind: 'line', prefix: () => '> ', ph: 'texte' },
+      { label: 'Séparateur', show: '---', kind: 'insert', text: '---\n', ownLine: true },
     ],
   ],
-  [
-    'Code',
-    [
-      ['Python', '```python\n\n```\n'],
-      ['Bash', '```bash\n\n```\n'],
-      ['C', '```c\n\n```\n'],
-      ['Asm x86', '```asm\n\n```\n'],
-      ['Sortie brute', '```text\n\n```\n'],
-    ],
-  ],
+  ['Code', [code('python', 'Python'), code('bash', 'Bash'), code('c', 'C'), code('asm', 'Asm x86'), code('text', 'Sortie brute')]],
   [
     'Autres',
     [
-      ['Tableau', '| Col 1 | Col 2 |\n|-------|-------|\n| a     | b     |\n'],
-      ['Image', '![alt](/writeups/img/fichier.png)'],
-      ['Flag', '`FLAG{...}`'],
+      { label: 'Tableau', show: '| a | b |', kind: 'insert', text: '| Col 1 | Col 2 |\n|-------|-------|\n| a     | b     |\n', ownLine: true },
+      { label: 'Image', show: '![alt](chemin)', kind: 'wrap', before: '![', after: '](/writeups/img/fichier.png)', ph: 'alt' },
+      { label: 'Flag', show: '`FLAG{...}`', kind: 'wrap', before: '`FLAG{', after: '}`', ph: '...' },
     ],
   ],
 ];
+
+/** Applies a cheatsheet entry to the textarea's selection (or cursor). */
+function applySnippet(ta: HTMLTextAreaElement, snip: Snip) {
+  const { value } = ta;
+  let s = ta.selectionStart;
+  let e = ta.selectionEnd;
+  let text: string;
+  let sel: [number, number] | null = null; // range to select afterwards, relative to the insert
+
+  if (snip.kind === 'wrap') {
+    const inner = value.slice(s, e) || snip.ph;
+    text = snip.before + inner + snip.after;
+    if (s === e) sel = [snip.before.length, snip.before.length + inner.length];
+  } else if (snip.kind === 'line') {
+    // Work on whole lines: the selected ones, or the line the cursor is on.
+    const lastChar = e > s && value[e - 1] === '\n' ? e - 1 : e;
+    s = value.lastIndexOf('\n', s - 1) + 1;
+    e = value.indexOf('\n', lastChar);
+    if (e < 0) e = value.length;
+    const lines = value.slice(s, e);
+    if (!lines.trim()) {
+      text = snip.prefix(0) + snip.ph;
+      sel = [text.length - snip.ph.length, text.length];
+    } else {
+      let n = 0;
+      text = lines
+        .split('\n')
+        .map((l) => (l.trim() ? snip.prefix(n++) + (snip.strip ? l.replace(snip.strip, '') : l.trimStart()) : l))
+        .join('\n');
+    }
+  } else if (snip.kind === 'block') {
+    const inner = value.slice(s, e).replace(/\n$/, '');
+    const lead = s > 0 && value[s - 1] !== '\n' ? '\n' : '';
+    text = `${lead}${snip.open}\n${inner || snip.ph}\n${snip.close}${value[e] === '\n' ? '' : '\n'}`;
+    if (!inner) {
+      const at = lead.length + snip.open.length + 1;
+      sel = [at, at + snip.ph.length];
+    }
+  } else {
+    s = e; // never overwrite a selection with a fixed insert
+    const lead = snip.ownLine && s > 0 && value[s - 1] !== '\n' ? '\n' : '';
+    text = lead + snip.text;
+  }
+
+  ta.focus();
+  ta.setRangeText(text, s, e, 'end');
+  if (sel) ta.setSelectionRange(s + sel[0], s + sel[1]);
+}
 
 const TEMPLATE = `## TL;DR
 
