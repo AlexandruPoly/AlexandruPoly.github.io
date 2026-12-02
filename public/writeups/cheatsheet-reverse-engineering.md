@@ -8,34 +8,36 @@ Parcours nominal pour un challenge de reverse engineering
 
 ## Recon
 
-Les flags peuvent être visibles dans les dumps de la mémoire des processus : réflexe sur un .exe, passer sur tria.ge et strings sur le dump pour fouiller un flag.
+1. Les flags peuvent être visibles dans les dumps de la mémoire des processus : 
+réflexe sur un .exe, passer sur tria.ge et strings sur le dump pour fouiller un flag.
 
-Dans les éxecutables qu'il faut reverse engineer pour trouver l'input (flag) qui mène au WIN output, on peut utiliser Angr/Z3
+2. Dans les éxecutables qu'il faut reverse engineer pour trouver l'input (flag) qui mène au WIN output, on peut utiliser Angr/Z3
 
 ## Outils
 
 file
 strings
 
-IDA
+### IDA
     
-tria.ge
+### tria.ge
     
-Angr 
+### Angr 
+    
     /utilise z3 pour résoudre le système d'équation qui amène au output désiré en testant les branchements
     limite: path explosion
 
-PwnTools
+### PwnTools
 
-Z3
+### Z3
 
-Frida
+### Frida
     /stub des fonctions pour en changer le comportement...
 
-Sogen
+### Sogen
     /emulateur 
 
-Unicorn
+### Unicorn
     /emulateur
 
 
