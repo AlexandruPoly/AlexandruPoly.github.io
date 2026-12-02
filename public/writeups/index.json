@@ -1,5 +1,15 @@
 [
   {
+    "slug": "cheatsheet-reverse-engineering",
+    "title": "Cheatsheet Reverse Engineering",
+    "ctf": "",
+    "category": "reverse",
+    "date": "2026-12-01",
+    "tags": [],
+    "summary": "",
+    "draft": true
+  },
+  {
     "slug": "example-sqli",
     "title": "Example: Login bypass with SQL injection",
     "ctf": "Example CTF 2026",
