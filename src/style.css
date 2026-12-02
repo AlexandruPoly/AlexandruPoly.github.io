@@ -229,7 +229,7 @@ p + p { margin-top: 1rem; }
 .chip.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 
 /* Single write-up */
-.writeup { max-width: 860px; }
+.writeup { max-width: 1180px; }
 .back { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); text-decoration: none; }
 .back:hover { color: var(--accent); }
 .writeup-head { margin: 2rem 0 2rem; display: grid; gap: 0.8rem; }
