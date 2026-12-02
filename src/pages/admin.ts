@@ -215,12 +215,22 @@ async function editor(app: HTMLElement, gh: GitHub, existing: WriteupMeta | null
       <button class="chip active" data-view="split">split</button>
       <button class="chip" data-view="write">write</button>
       <button class="chip" data-view="preview">preview</button>
+      <button class="chip cs-toggle" type="button" title="Show / hide the Markdown cheatsheet" hidden>? aide</button>
       <label class="chip upload">+ image<input type="file" accept="image/*" multiple hidden /></label>
       <span class="muted mono-small">Paste or drop screenshots straight into the editor.</span>
     </div>
     <div class="editor-panes view-split">
       <textarea class="md-input glass" spellcheck="false"></textarea>
       <div class="prose glass md-preview"></div>
+      <aside class="md-cheatsheet glass">
+        <p class="mono-label">Markdown cheatsheet</p>
+        <p class="muted mono-small">Click a line to insert it.</p>
+        ${CHEATSHEET.map(
+          ([group, rows]) => `
+          <h4>${group}</h4>
+          ${rows.map(([label, snippet]) => `<button type="button" class="cs-row" data-snippet="${esc(snippet)}"><span>${esc(label)}</span><code>${esc(snippet.split('\n')[0])}</code></button>`).join('')}`,
+        ).join('')}
+      </aside>
     </div>
   </section>`;
 
@@ -282,9 +292,40 @@ async function editor(app: HTMLElement, gh: GitHub, existing: WriteupMeta | null
   app.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) =>
     b.addEventListener('click', () => {
       app.querySelectorAll('[data-view]').forEach((x) => x.classList.toggle('active', x === b));
-      $<HTMLElement>('.editor-panes').className = `editor-panes view-${b.dataset.view}`;
+      const p = $<HTMLElement>('.editor-panes');
+      p.className = `editor-panes view-${b.dataset.view}${p.classList.contains('cs-hidden') ? ' cs-hidden' : ''}`;
+      $<HTMLButtonElement>('.cs-toggle').hidden = b.dataset.view !== 'write';
     }),
   );
+
+  // Cheatsheet visibility, remembered between sessions.
+  const panes = $<HTMLElement>('.editor-panes');
+  const csToggle = $<HTMLButtonElement>('.cs-toggle');
+  const applyCheatsheet = (show: boolean) => {
+    panes.classList.toggle('cs-hidden', !show);
+    csToggle.classList.toggle('active', show);
+    localStorage.setItem('cheatsheet', show ? '1' : '0');
+  };
+  applyCheatsheet(localStorage.getItem('cheatsheet') !== '0');
+  csToggle.addEventListener('click', () => {
+    const show = panes.classList.contains('cs-hidden');
+    applyCheatsheet(show);
+  });
+
+  // Cheatsheet: insert the snippet at the cursor (wrapping the selection when it has a placeholder).
+  app.querySelector('.md-cheatsheet')!.addEventListener('click', (e) => {
+    const row = (e.target as HTMLElement).closest<HTMLElement>('.cs-row');
+    if (!row) return;
+    let snippet = row.dataset.snippet!;
+    const { selectionStart: s, selectionEnd: end, value } = textarea;
+    const selected = value.slice(s, end);
+    if (selected && snippet.includes('text')) snippet = snippet.replace('text', selected);
+    const block = /^(#|```|>|-|\d\.|\||---)/.test(snippet);
+    if (block && s > 0 && value[s - 1] !== '\n') snippet = '\n' + snippet;
+    textarea.focus();
+    textarea.setRangeText(snippet, s, end, 'end');
+    update();
+  });
 
   // Tab inserts spaces instead of leaving the textarea.
   textarea.addEventListener('keydown', (e) => {
@@ -474,6 +515,56 @@ function setupCategoryCombo(root: HTMLElement, known: string[], onChange: () => 
     } else close();
   });
 }
+
+const CHEATSHEET: [string, [string, string][]][] = [
+  [
+    'Titres',
+    [
+      ['Section', '## Titre'],
+      ['Sous-section', '### Sous-titre'],
+    ],
+  ],
+  [
+    'Texte',
+    [
+      ['Gras', '**text**'],
+      ['Italique', '*text*'],
+      ['Barré', '~~text~~'],
+      ['Code inline', '`text`'],
+      ['Lien', '[text](https://)'],
+      ['Saut de ligne', 'ligne 1  \nligne 2'],
+    ],
+  ],
+  [
+    'Blocs',
+    [
+      ['Liste', '- item\n- item'],
+      ['Sous-liste', '- item\n    - sous-item'],
+      ['Liste numérotée', '1. étape\n2. étape'],
+      ['Checklist', '- [ ] à faire\n- [x] fait'],
+      ['Citation', '> text'],
+      ['Séparateur', '---\n'],
+    ],
+  ],
+  [
+    'Code',
+    [
+      ['Python', '```python\n\n```\n'],
+      ['Bash', '```bash\n\n```\n'],
+      ['C', '```c\n\n```\n'],
+      ['Asm x86', '```asm\n\n```\n'],
+      ['Sortie brute', '```text\n\n```\n'],
+    ],
+  ],
+  [
+    'Autres',
+    [
+      ['Tableau', '| Col 1 | Col 2 |\n|-------|-------|\n| a     | b     |\n'],
+      ['Image', '![alt](/writeups/img/fichier.png)'],
+      ['Flag', '`FLAG{...}`'],
+    ],
+  ],
+];
 
 const TEMPLATE = `## TL;DR
 
