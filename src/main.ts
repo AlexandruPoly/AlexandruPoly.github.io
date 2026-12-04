@@ -52,7 +52,7 @@ async function route() {
     scene?.setMode('home');
     if (!sameView || !app.querySelector('.hero')) {
       cleanup?.();
-      document.title = 'Alexandru Râmbu — Software Engineer';
+      document.title = 'Alexandru Râmbu — Computer Engineering Student';
       cleanup = renderHome(app);
     }
     const target = first ? document.getElementById(first) : null;
