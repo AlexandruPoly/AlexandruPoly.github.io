@@ -1,5 +1,15 @@
 [
   {
+    "slug": "outils",
+    "title": "Outils",
+    "ctf": "",
+    "category": "tools",
+    "date": "2026-12-08",
+    "tags": [],
+    "summary": "Set of tools, my setup for completing CTFs",
+    "draft": true
+  },
+  {
     "slug": "cheatsheet-reverse-engineering",
     "title": "Cheatsheet Reverse Engineering",
     "ctf": "",
